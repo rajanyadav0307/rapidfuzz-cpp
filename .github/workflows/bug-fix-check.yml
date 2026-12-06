@@ -1,0 +1,76 @@
+# Before/after check of the two rapidfuzz-cpp bug fixes on real hardware.
+# Test-only workflow for the check-bug-fixes branch of a fork; not part of any PR.
+#   before: rapidfuzz/rapidfuzz-cpp v3.3.5 (unchanged)
+#   after:  this branch (both fixes)
+name: bug-fix check (before/after)
+
+on:
+  push:
+    branches: [check-bug-fixes]
+  workflow_dispatch:
+
+jobs:
+  linux-container:
+    # same Debian trixie container (GCC 14.2, Clang 22) and script as the local runs
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "x86-64 (real), Debian GCC 14.2 + Clang 22", os: ubuntu-24.04, platform: linux/amd64 }
+          - { name: "arm64 (real), Debian GCC 14.2 + Clang 22", os: ubuntu-24.04-arm, platform: linux/arm64 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { repository: rapidfuzz/rapidfuzz-cpp, ref: v3.3.5, path: before }
+      - name: Machine
+        run: lscpu | grep -E "^(Architecture|Model name|Vendor ID)"; grep -o -w -m1 -E "avx2|sse2" /proc/cpuinfo | sort -u | tr "\n" " "; echo
+      - name: Before/after check
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            -v "$PWD/before:/lib-before:ro" -v "$PWD/after:/lib-after:ro" \
+            -v "$PWD/after/ci-check:/bugs:ro" -v "$PWD/after/ci-check:/val:ro" \
+            python:3.12-slim bash /bugs/check-fixes.sh
+
+  x86-native-gcc14:
+    # the runner's own GCC 14 (Ubuntu build), no container
+    name: x86-64 (real), Ubuntu GCC 14 native, random test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { repository: rapidfuzz/rapidfuzz-cpp, ref: v3.3.5, path: before }
+      - name: Random test before/after
+        run: |
+          lscpu | grep -E "^Model name"
+          g++-14 --version | head -1
+          for lib in before after; do
+            for flags in "-O2" "-O2 -mavx2"; do
+              g++-14 -std=c++17 $flags -I$lib after/ci-check/difftest.cpp -o dt
+              echo "$lib, g++-14 $flags: $(./dt 400 2026 | grep backend)"
+            done
+          done
+
+  windows-arm:
+    # the project's own Windows job (MSVC, linters on), on Windows on Arm
+    name: windows-11-arm MSVC, ${{ matrix.lib }}, ${{ matrix.build_type }}
+    runs-on: windows-11-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        lib: [before, after]
+        build_type: [Release, Debug]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { repository: rapidfuzz/rapidfuzz-cpp, ref: v3.3.5, path: before }
+      - name: Configure
+        run: cmake -S ${{ matrix.lib }} -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DRAPIDFUZZ_BUILD_TESTING=1 -DRAPIDFUZZ_ENABLE_LINTERS=1
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }}
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
