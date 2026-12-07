@@ -23,6 +23,24 @@ jobs:
         difftest.exe 3000 2026 || exit /b 1
         simdtest.exe || exit /b 1
 
+  msvc_bench:
+    runs-on: windows-11-arm
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build benchmarks with MSVC
+      run: |
+        cmake -B build -DRAPIDFUZZ_BUILD_BENCHMARKS=1
+        cmake --build build --config Release --target bench_lcs bench_levenshtein bench_jarowinkler
+
+    - name: Batch (NEON) against one at a time, MSVC
+      shell: bash
+      run: |
+        for b in lcs levenshtein jarowinkler; do
+          build/bench/Release/bench_$b.exe "--benchmark_filter=(Cached|SIMD)<" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=0.2s --benchmark_out=bench-$b.json --benchmark_out_format=json > /dev/null
+        done
+        python ci-check/ratio.py bench-lcs.json bench-levenshtein.json bench-jarowinkler.json
+
   linux_arm_bench:
     runs-on: ubuntu-24.04-arm
     steps:
