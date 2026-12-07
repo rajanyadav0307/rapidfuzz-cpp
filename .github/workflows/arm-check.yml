@@ -42,7 +42,7 @@ jobs:
 
     - name: Build
       run: |
-        for t in base il4 "$PWD"; do
+        for t in ../base ../il4 "$PWD"; do
           n=$(basename $t); [ "$t" = "$PWD" ] && n=jaro
           cmake -S $t -B ../build-$n -DCMAKE_BUILD_TYPE=Release -DRAPIDFUZZ_BUILD_BENCHMARKS=1 > /dev/null
           cmake --build ../build-$n --target bench_lcs bench_jarowinkler -j4 > /dev/null
