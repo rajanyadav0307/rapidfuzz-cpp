@@ -1,0 +1,64 @@
+# Test-only workflow for the fork (not part of any pull request).
+name: Arm check
+
+on: [push]
+
+jobs:
+  msvc_neon:
+    runs-on: windows-11-arm
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: arm64
+
+    - name: Random comparison and operator test with MSVC
+      shell: cmd
+      run: |
+        cl /nologo
+        cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\difftest.cpp /Fe:difftest.exe > difftest-build.txt 2>&1 || (type difftest-build.txt & exit /b 1)
+        cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\simdtest.cpp /Fe:simdtest.exe > simdtest-build.txt 2>&1 || (type simdtest-build.txt & exit /b 1)
+        findstr /C:"warning" difftest-build.txt simdtest-build.txt
+        difftest.exe 3000 2026 || exit /b 1
+        simdtest.exe || exit /b 1
+
+  linux_arm_bench:
+    runs-on: ubuntu-24.04-arm
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Machine
+      run: lscpu | grep -E 'Model name|Vendor|^CPU\(s\)'; g++ --version | head -1
+
+    - name: Trees
+      run: |
+        git worktree add ../base 204130c
+        cp -r ../base ../il4
+        sed -i 's/interleaveCount = 3;/interleaveCount = 4;/' ../il4/rapidfuzz/distance/LCSseq_impl.hpp
+        grep -n 'interleaveCount = ' ../il4/rapidfuzz/distance/LCSseq_impl.hpp
+
+    - name: Build
+      run: |
+        for t in base il4 "$PWD"; do
+          n=$(basename $t); [ "$t" = "$PWD" ] && n=jaro
+          cmake -S $t -B ../build-$n -DCMAKE_BUILD_TYPE=Release -DRAPIDFUZZ_BUILD_BENCHMARKS=1 > /dev/null
+          cmake --build ../build-$n --target bench_lcs bench_jarowinkler -j4 > /dev/null
+        done
+
+    - name: Benchmarks
+      run: |
+        for r in 1 2 3; do
+          for n in base jaro; do
+            ../build-$n/bench/bench_jarowinkler --benchmark_filter=BM_Jaro_SIMD --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=0.2s --benchmark_out=../jaro-$n-$r.json --benchmark_out_format=json > /dev/null
+          done
+          for n in base il4; do
+            ../build-$n/bench/bench_lcs --benchmark_filter='BM_LCS_SIMD<' --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=0.2s --benchmark_out=../lcs-$n-$r.json --benchmark_out_format=json > /dev/null
+          done
+        done
+        echo "### Jaro: PR head (A) against the vector bounds setup (B)"
+        python3 ci-check/compare.py PR jaro-setup ../jaro-base-*.json -- ../jaro-jaro-*.json
+        echo "### LCS: interleaveCount 3 (A) against 4 (B)"
+        python3 ci-check/compare.py il3 il4 ../lcs-base-*.json -- ../lcs-il4-*.json
