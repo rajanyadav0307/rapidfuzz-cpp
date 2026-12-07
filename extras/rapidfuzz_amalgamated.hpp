@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-07 19:42:28.149273
+//  Generated: 2026-12-07 19:42:28.812149
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -5370,7 +5370,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
     static constexpr size_t vecs = native_simd<uint64_t>::size;
     assert(block.size() % vecs == 0);
 
-    static constexpr size_t interleaveCount = 3;
+    static constexpr size_t interleaveCount = 4;
 
     size_t cur_vec = 0;
     for (; cur_vec + interleaveCount * vecs <= block.size(); cur_vec += interleaveCount * vecs) {
