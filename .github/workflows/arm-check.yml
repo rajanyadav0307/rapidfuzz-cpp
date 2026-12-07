@@ -24,22 +24,40 @@ jobs:
         simdtest.exe || exit /b 1
 
   msvc_bench:
-    runs-on: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-latest]
     steps:
     - uses: actions/checkout@v4
 
-    - name: Build benchmarks with MSVC
+    - name: Machine
+      shell: bash
+      run: |
+        echo "$PROCESSOR_IDENTIFIER"; powershell -Command "(Get-CimInstance Win32_Processor).Name"
+
+    - name: Build benchmarks with MSVC (interleaveCount 3 and 4)
+      shell: bash
       run: |
         cmake -B build -DRAPIDFUZZ_BUILD_BENCHMARKS=1
         cmake --build build --config Release --target bench_lcs bench_levenshtein bench_jarowinkler
+        git worktree add ../il4src HEAD
+        sed -i 's/interleaveCount = 3;/interleaveCount = 4;/' ../il4src/rapidfuzz/distance/LCSseq_impl.hpp
+        grep -c 'interleaveCount = 4;' ../il4src/rapidfuzz/distance/LCSseq_impl.hpp
+        cmake -S ../il4src -B build-il4 -DRAPIDFUZZ_BUILD_BENCHMARKS=1
+        cmake --build build-il4 --config Release --target bench_lcs
 
-    - name: Batch (NEON) against one at a time, MSVC
+    - name: Batch against one at a time, MSVC
       shell: bash
       run: |
         for b in lcs levenshtein jarowinkler; do
           build/bench/Release/bench_$b.exe "--benchmark_filter=(Cached|SIMD)<" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=1s --benchmark_out=bench-$b.json --benchmark_out_format=json > /dev/null
         done
+        build-il4/bench/Release/bench_lcs.exe "--benchmark_filter=(Cached|SIMD)<" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=1s --benchmark_out=bench-lcs-il4.json --benchmark_out_format=json > /dev/null
         python ci-check/ratio.py bench-lcs.json bench-levenshtein.json bench-jarowinkler.json
+        echo "### LCS with interleaveCount 4"
+        python ci-check/ratio.py bench-lcs-il4.json
 
   linux_arm_bench:
     runs-on: ubuntu-24.04-arm
