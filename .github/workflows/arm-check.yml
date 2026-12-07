@@ -1,0 +1,24 @@
+# Test-only workflow for the fork (not part of any pull request).
+name: Arm check
+
+on: [push]
+
+jobs:
+  msvc_neon:
+    runs-on: windows-11-arm
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: arm64
+
+    - name: Random comparison and operator test with MSVC, final commits
+      shell: cmd
+      run: |
+        cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\difftest.cpp /Fe:difftest.exe > difftest-build.txt 2>&1 || (type difftest-build.txt & exit /b 1)
+        cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\simdtest.cpp /Fe:simdtest.exe > simdtest-build.txt 2>&1 || (type simdtest-build.txt & exit /b 1)
+        findstr /C:"warning" difftest-build.txt simdtest-build.txt
+        difftest.exe 3000 2026 || exit /b 1
+        simdtest.exe || exit /b 1
+
