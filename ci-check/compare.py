@@ -10,7 +10,7 @@ def load(files):
     for f in files:
         for x in json.load(open(f))["benchmarks"]:
             if x.get("aggregate_name") == "median":
-                t.setdefault(x["run_name"], []).append(x["cpu_time"])
+                t.setdefault(x["run_name"], []).append(x["real_time"])
     return {k: statistics.median(v) for k, v in t.items()}
 a, b = load(rest[:split]), load(rest[split + 1:])
 print(f"{'benchmark':28} {la:>14} {lb:>14} {'speed-up':>9}")
