@@ -16,7 +16,7 @@ jobs:
     - name: Random comparison and operator test with MSVC, force inline
       shell: cmd
       run: |
-        git apply ci-check/force-inline.patch || exit /b 1
+        git apply ci-check/force-inline2.patch || exit /b 1
         cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\difftest.cpp /Fe:difftest.exe > difftest-build.txt 2>&1 || (type difftest-build.txt & exit /b 1)
         cl /nologo /std:c++17 /O2 /EHsc /W4 /I. ci-check\simdtest.cpp /Fe:simdtest.exe > simdtest-build.txt 2>&1 || (type simdtest-build.txt & exit /b 1)
         findstr /C:"warning" difftest-build.txt simdtest-build.txt
@@ -39,9 +39,10 @@ jobs:
 
     - name: Benchmarks, MSVC
       shell: bash
-      run: ROUNDS=2 MIN=0.5s ci-check/bench.sh
+      run: PATCH=ci-check/force-inline2.patch ROUNDS=2 MIN=0.5s ci-check/bench.sh
 
   gcc_bench:
+    if: false  # GCC code is the same with force-inline2.patch (the MSVC attribute is empty there)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -54,4 +55,4 @@ jobs:
       run: lscpu | grep -E 'Model name|Vendor|^CPU\(s\)'; g++ --version | head -1
 
     - name: Benchmarks, GCC
-      run: ROUNDS=3 MIN=0.2s ci-check/bench.sh
+      run: PATCH=ci-check/force-inline2.patch ROUNDS=3 MIN=0.2s ci-check/bench.sh

@@ -8,8 +8,10 @@ ROUNDS=${ROUNDS:-2}
 MIN=${MIN:-0.5s}
 HERE=$PWD
 for t in fi il4 fiil4; do git worktree add --detach ../t-$t HEAD > /dev/null; done
-git -C ../t-fi apply "$HERE/ci-check/force-inline.patch"
-git -C ../t-fiil4 apply "$HERE/ci-check/force-inline.patch"
+PATCH=${PATCH:-ci-check/force-inline.patch}
+echo "patch: $PATCH"
+git -C ../t-fi apply "$HERE/$PATCH"
+git -C ../t-fiil4 apply "$HERE/$PATCH"
 sed -i 's/interleaveCount = 3;/interleaveCount = 4;/' ../t-il4/rapidfuzz/distance/LCSseq_impl.hpp ../t-fiil4/rapidfuzz/distance/LCSseq_impl.hpp
 grep -c 'interleaveCount = 4;' ../t-il4/rapidfuzz/distance/LCSseq_impl.hpp ../t-fiil4/rapidfuzz/distance/LCSseq_impl.hpp
 grep -c RAPIDFUZZ_FORCE_INLINE ../t-fi/rapidfuzz/details/intrinsics.hpp ../t-fiil4/rapidfuzz/details/intrinsics.hpp
