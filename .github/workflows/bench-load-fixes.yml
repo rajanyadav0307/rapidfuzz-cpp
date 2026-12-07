@@ -1,0 +1,35 @@
+# Test only, for the bench-load-fixes branch of a fork; not part of any PR.
+# Times the SIMD scorers with the two candidate fixes for the strict-aliasing bug in load(),
+# on real x86-64 runners: the fork's fix-simd-load-aliasing branch against upstream pull request 140.
+name: bench load fixes
+
+on:
+  push:
+    branches: [bench-load-fixes]
+  workflow_dispatch:
+
+jobs:
+  bench:
+    name: ${{ matrix.cxx }} ${{ matrix.flags }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cxx: g++, flags: "-msse2" }
+          - { cxx: g++, flags: "-mavx2" }
+          - { cxx: clang++-22, flags: "-msse2" }
+          - { cxx: clang++-22, flags: "-mavx2" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tools }
+      - uses: actions/checkout@v4
+        with: { ref: fix-simd-load-aliasing, path: fix138 }
+      - uses: actions/checkout@v4
+        with: { repository: rapidfuzz/rapidfuzz-cpp, ref: refs/pull/140/head, path: pr140 }
+      - name: Versions
+        run: echo "fix138 $(git -C fix138 rev-parse --short HEAD), pr140 $(git -C pr140 rev-parse --short HEAD)"
+      - name: Benchmarks
+        run: |
+          docker run --rm -v "$PWD/fix138:/fix138:ro" -v "$PWD/pr140:/pr140:ro" -v "$PWD/tools/bench:/bench:ro" \
+            -v "$PWD/tools/ci-check:/ci:ro" python:3.12-slim bash /ci/bench-loads.sh "${{ matrix.cxx }}" "${{ matrix.flags }}"
