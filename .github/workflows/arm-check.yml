@@ -37,7 +37,7 @@ jobs:
       shell: bash
       run: |
         for b in lcs levenshtein jarowinkler; do
-          build/bench/Release/bench_$b.exe "--benchmark_filter=(Cached|SIMD)<" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=0.2s --benchmark_out=bench-$b.json --benchmark_out_format=json > /dev/null
+          build/bench/Release/bench_$b.exe "--benchmark_filter=(Cached|SIMD)<" --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=1s --benchmark_out=bench-$b.json --benchmark_out_format=json > /dev/null
         done
         python ci-check/ratio.py bench-lcs.json bench-levenshtein.json bench-jarowinkler.json
 

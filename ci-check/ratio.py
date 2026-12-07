@@ -5,7 +5,7 @@ rate = {}
 for f in sys.argv[1:]:
     for x in json.load(open(f))["benchmarks"]:
         if x.get("aggregate_name") == "median":
-            rate[x["run_name"]] = x["cpu_time"]
+            rate[x["run_name"]] = x["real_time"]  # wall clock: Windows CPU time only ticks every 15.6 ms
 print(f"{'scorer':14} {'length':>6} {'one at a time (ns)':>19} {'batch (ns)':>12} {'speed-up':>9}")
 for name, t in rate.items():
     m = re.match(r"BM_(\w+)_SIMD<([0-9, ]+)>$", name)
