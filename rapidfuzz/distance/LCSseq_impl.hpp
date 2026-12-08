@@ -154,7 +154,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
     static constexpr size_t vecs = native_simd<uint64_t>::size;
     assert(block.size() % vecs == 0);
 
-    static constexpr size_t interleaveCount = 4;
+    static constexpr size_t interleaveCount = 3;
 
     size_t cur_vec = 0;
     for (; cur_vec + interleaveCount * vecs <= block.size(); cur_vec += interleaveCount * vecs) {
